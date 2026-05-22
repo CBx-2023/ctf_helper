@@ -44,6 +44,7 @@ export default {
     format_codex: 'Codex',
     format_claude: 'Claude Code',
     format_opencode: 'OpenCode',
+    format_agy: 'Antigravity',
     all: 'All',
     hasRefusal: 'Has Refusal',
     noRefusal: 'No Refusal',

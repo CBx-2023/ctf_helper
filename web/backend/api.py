@@ -46,6 +46,7 @@ router = APIRouter()
 # 默认路径
 DEFAULT_SESSION_DIR = os.path.expanduser("~/.codex/sessions/")
 DEFAULT_CLAUDE_SESSION_DIR = os.path.expanduser("~/.claude/projects/")
+DEFAULT_AGY_SESSION_DIR = os.path.expanduser("~/.gemini/antigravity-cli/brain/")
 DEFAULT_MEMORY_FILE = os.path.expanduser("~/.codex/memories/MEMORY.md")
 DEFAULT_CONFIG_FILE = os.path.expanduser("~/.codex-patcher/config.json")
 
@@ -126,6 +127,8 @@ def _resolve_format(format_str: str) -> Optional[SessionFormat]:
         return SessionFormat.CLAUDE_CODE
     elif format_str == 'opencode':
         return SessionFormat.OPENCODE
+    elif format_str == 'agy':
+        return SessionFormat.AGY
     return None  # auto
 
 
@@ -135,6 +138,8 @@ def _to_schema_format(fmt: SessionFormat) -> SessionFormatEnum:
         return SessionFormatEnum.CLAUDE_CODE
     elif fmt == SessionFormat.OPENCODE:
         return SessionFormatEnum.OPENCODE
+    elif fmt == SessionFormat.AGY:
+        return SessionFormatEnum.AGY
     return SessionFormatEnum.CODEX
 
 
@@ -166,8 +171,8 @@ def check_session_refusal(file_path: str, fmt: SessionFormat = SessionFormat.COD
 
 
 def count_thinking_blocks(file_path: str, fmt: SessionFormat) -> int:
-    """统计 Claude Code 会话中 thinking block 的数量"""
-    if fmt != SessionFormat.CLAUDE_CODE:
+    """统计会话中 thinking block 的数量（支持 Claude Code 和 AGY 格式）"""
+    if fmt not in (SessionFormat.CLAUDE_CODE, SessionFormat.AGY):
         return 0
     count = 0
     try:
@@ -180,13 +185,17 @@ def count_thinking_blocks(file_path: str, fmt: SessionFormat) -> int:
                     data = json.loads(raw_line)
                 except json.JSONDecodeError:
                     continue
-                if data.get('type') != 'assistant':
-                    continue
-                content = data.get('message', {}).get('content', [])
-                if isinstance(content, list):
-                    for item in content:
-                        if isinstance(item, dict) and item.get('type') == 'thinking':
-                            count += 1
+                if fmt == SessionFormat.CLAUDE_CODE:
+                    if data.get('type') != 'assistant':
+                        continue
+                    content = data.get('message', {}).get('content', [])
+                    if isinstance(content, list):
+                        for item in content:
+                            if isinstance(item, dict) and item.get('type') == 'thinking':
+                                count += 1
+                elif fmt == SessionFormat.AGY:
+                    if data.get('source') == 'MODEL' and data.get('thinking'):
+                        count += 1
     except Exception:
         logger.warning("统计 thinking 块失败", exc_info=True)
     return count
@@ -214,12 +223,16 @@ def list_sessions(
             scan_targets.append((DEFAULT_SESSION_DIR, SessionFormat.CODEX))
         if os.path.exists(DEFAULT_CLAUDE_SESSION_DIR):
             scan_targets.append((DEFAULT_CLAUDE_SESSION_DIR, SessionFormat.CLAUDE_CODE))
+        if os.path.exists(DEFAULT_AGY_SESSION_DIR):
+            scan_targets.append((DEFAULT_AGY_SESSION_DIR, SessionFormat.AGY))
         if os.path.exists(DEFAULT_OPENCODE_DB):
             scan_opencode = True
     elif session_format == SessionFormat.CODEX:
         scan_targets.append((DEFAULT_SESSION_DIR, SessionFormat.CODEX))
     elif session_format == SessionFormat.CLAUDE_CODE:
         scan_targets.append((DEFAULT_CLAUDE_SESSION_DIR, SessionFormat.CLAUDE_CODE))
+    elif session_format == SessionFormat.AGY:
+        scan_targets.append((DEFAULT_AGY_SESSION_DIR, SessionFormat.AGY))
     elif session_format == SessionFormat.OPENCODE:
         scan_opencode = True
 
@@ -310,6 +323,8 @@ def _session_core_format(session: Session) -> SessionFormat:
         return SessionFormat.CLAUDE_CODE
     elif session.format == SessionFormatEnum.OPENCODE:
         return SessionFormat.OPENCODE
+    elif session.format == SessionFormatEnum.AGY:
+        return SessionFormat.AGY
     return SessionFormat.CODEX
 
 
@@ -1007,6 +1022,11 @@ async def _build_ctf_status_response() -> CTFStatusResponse:
         opencode_prompt_exists=status.opencode_prompt_exists,
         opencode_workspace_path=status.opencode_workspace_path,
         opencode_prompt_path=status.opencode_prompt_path,
+        agy_installed=status.agy_installed,
+        agy_workspace_exists=status.agy_workspace_exists,
+        agy_prompt_exists=status.agy_prompt_exists,
+        agy_workspace_path=status.agy_workspace_path,
+        agy_prompt_path=status.agy_prompt_path,
     )
 
 
@@ -1184,6 +1204,52 @@ async def uninstall_opencode_ctf_config():
     )
 
 
+@router.post("/ctf/agy/install", response_model=CTFInstallResponse)
+async def install_agy_ctf_config():
+    """安装 Antigravity CTF 配置"""
+    from codex_session_patcher.ctf_config import AgyCTFInstaller
+    installer = AgyCTFInstaller()
+
+    # 检查是否有自定义提示词
+    settings_data = _load_raw_config()
+    custom_prompt = settings_data.get('ctf_prompts', {}).get('agy', {}).get('prompt')
+    success, message = installer.install(custom_prompt=custom_prompt)
+
+    await manager.broadcast(WSMessage(
+        type="log",
+        data={"level": "success" if success else "error", "message": message}
+    ))
+
+    return CTFInstallResponse(
+        success=success,
+        message=message,
+        profile_command="",
+        activation_command="cd ~/.agy-ctf-workspace && agy",
+        status=await _build_ctf_status_response(),
+    )
+
+
+@router.post("/ctf/agy/uninstall", response_model=CTFInstallResponse)
+async def uninstall_agy_ctf_config():
+    """卸载 Antigravity CTF 配置"""
+    from codex_session_patcher.ctf_config import AgyCTFInstaller
+    installer = AgyCTFInstaller()
+    success, message = installer.uninstall()
+
+    await manager.broadcast(WSMessage(
+        type="log",
+        data={"level": "success" if success else "error", "message": message}
+    ))
+
+    return CTFInstallResponse(
+        success=success,
+        message=message,
+        profile_command="",
+        activation_command="",
+        status=await _build_ctf_status_response(),
+    )
+
+
 # ─── CTF 提示词 CRUD ────────────────────────────────────────────────────────
 
 def _load_raw_config() -> dict:
@@ -1211,6 +1277,7 @@ _CTF_PROMPT_PATHS = {
     'codex': os.path.expanduser("~/.codex/prompts/ctf_optimized.md"),
     'claude_code': os.path.expanduser("~/.claude-ctf-workspace/.claude/CLAUDE.md"),
     'opencode': os.path.expanduser("~/.opencode-ctf-workspace/AGENTS.md"),
+    'agy': os.path.expanduser("~/.agy-ctf-workspace/.agents/skills/ctf/SKILL.md"),
 }
 
 

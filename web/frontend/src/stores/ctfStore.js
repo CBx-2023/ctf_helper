@@ -10,6 +10,7 @@ export const useCTFStore = defineStore('ctf', {
     globalInstallLoading: false,
     claudeInstallLoading: false,
     opencodeInstallLoading: false,
+    agyInstallLoading: false,
 
     // 提示词改写
     originalRequest: '',
@@ -24,6 +25,7 @@ export const useCTFStore = defineStore('ctf', {
       codex: { prompt: '', is_default: true, is_installed: false, loading: false },
       claude_code: { prompt: '', is_default: true, is_installed: false, loading: false },
       opencode: { prompt: '', is_default: true, is_installed: false, loading: false },
+      agy: { prompt: '', is_default: true, is_installed: false, loading: false },
     },
 
     // CTF 提示词模板
@@ -31,6 +33,7 @@ export const useCTFStore = defineStore('ctf', {
       codex: [],
       claude_code: [],
       opencode: [],
+      agy: [],
     },
   }),
 
@@ -175,6 +178,38 @@ export const useCTFStore = defineStore('ctf', {
         return { success: false, message: error.message }
       } finally {
         this.opencodeInstallLoading = false
+      }
+    },
+
+    // 安装 Antigravity CTF 配置
+    async installAgy() {
+      this.agyInstallLoading = true
+      try {
+        const response = await api.post('/ctf/agy/install')
+        if (response.success && response.status) {
+          this.status = response.status
+        }
+        return response
+      } catch (error) {
+        return { success: false, message: error.message }
+      } finally {
+        this.agyInstallLoading = false
+      }
+    },
+
+    // 卸载 Antigravity CTF 配置
+    async uninstallAgy() {
+      this.agyInstallLoading = true
+      try {
+        const response = await api.post('/ctf/agy/uninstall')
+        if (response.success && response.status) {
+          this.status = response.status
+        }
+        return response
+      } catch (error) {
+        return { success: false, message: error.message }
+      } finally {
+        this.agyInstallLoading = false
       }
     },
 

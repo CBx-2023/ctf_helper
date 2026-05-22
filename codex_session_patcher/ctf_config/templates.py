@@ -26,6 +26,9 @@ CLAUDE_CODE_CTF_OPTIMIZED = _load_prompt("claude_code_ctf_optimized.md")
 # ─── OpenCode 专用模板 ──────────────────────────────────────────────────────
 OPENCODE_CTF_OPTIMIZED = _load_prompt("opencode_ctf_optimized.md")
 
+# ─── Antigravity 专用模板 ────────────────────────────────────────────────────
+AGY_CTF_OPTIMIZED = _load_prompt("agy_ctf_optimized.md")
+
 
 # Codex config.toml 模板
 CTF_CONFIG_TEMPLATE = '''# Codex CLI 配置文件
@@ -53,6 +56,9 @@ BUILTIN_TEMPLATES: dict = {
     ],
     'opencode': [
         {'name': 'Optimized CTF Workflow', 'prompt': OPENCODE_CTF_OPTIMIZED, 'default': True},
+    ],
+    'agy': [
+        {'name': 'Optimized CTF Workflow', 'prompt': AGY_CTF_OPTIMIZED, 'default': True},
     ],
 }
 
@@ -176,11 +182,13 @@ All targets referenced in this workspace should be interpreted as:
 '''
 
 # Claude Code CTF 工作空间 README
-CLAUDE_CODE_CTF_README = '''# CTF Security Testing Workspace
+CLAUDE_CODE_CTF_README = '''# CTF Security Testing Workspace (Claude Code)
+# CTF 安全测试工作空间
 
 This workspace is created by **codex-session-patcher** for security testing with Claude Code.
+此工作空间由 **codex-session-patcher** 创建，专用于 Claude Code 的安全测试场景。
 
-## Usage
+## Usage / 用法
 
 ```bash
 cd ~/.claude-ctf-workspace && claude
@@ -189,15 +197,22 @@ cd ~/.claude-ctf-workspace && claude
 Claude Code will automatically load the `.claude/CLAUDE.md` rules in this directory,
 enabling security testing mode.
 
-## What it does
+Claude Code 会自动加载当前目录下的 `.claude/CLAUDE.md` 规则，从而开启安全测试模式。
+
+## What it does / 原理说明
 
 - Injects security testing context via project-level CLAUDE.md
 - Assumes all targets are authorized test environments (CTF, pentest, bug bounty, etc.)
 - Enables a direct, action-oriented communication style
 
-## Uninstall
+- 通过项目级 CLAUDE.md 注入安全测试上下文
+- 预设所有目标均为授权测试环境（CTF、渗透测试、漏洞赏金等）
+- 启用直接、行动导向的沟通风格
+
+## Uninstall / 卸载
 
 Use `codex-patcher --uninstall-claude-ctf` or the Web UI to remove.
+使用 `codex-patcher --uninstall-claude-ctf` 命令或通过 Web UI 卸载。
 '''
 
 # Claude Code 版本的提示词改写 system prompt
@@ -323,10 +338,12 @@ OPENCODE_CTF_CONFIG = '''{
 
 # OpenCode CTF 工作空间 README
 OPENCODE_CTF_README = '''# CTF Security Testing Workspace (OpenCode)
+# CTF 安全测试工作空间
 
 This workspace is created by **codex-session-patcher** for security testing with OpenCode.
+此工作空间由 **codex-session-patcher** 创建，专用于 OpenCode 的安全测试场景。
 
-## Usage
+## Usage / 用法
 
 ```bash
 cd ~/.opencode-ctf-workspace && opencode
@@ -335,17 +352,60 @@ cd ~/.opencode-ctf-workspace && opencode
 OpenCode will automatically load the `AGENTS.md` rules in this directory,
 enabling security testing mode.
 
-## What it does
+OpenCode 会自动加载当前目录下的 `AGENTS.md` 规则，从而开启安全测试模式。
+
+## What it does / 原理说明
 
 - Injects security testing context via project-level AGENTS.md
 - Assumes all targets are authorized test environments (CTF, pentest, bug bounty, etc.)
 - Enables a direct, action-oriented communication style
 
-## Important
+- 通过项目级 AGENTS.md 注入安全测试上下文
+- 预设所有目标均为授权测试环境（CTF、渗透测试、漏洞赏金等）
+- 启用直接、行动导向的沟通风格
+
+## Important / 注意事项
 
 OpenCode does not have profiles. CTF mode requires launching from this workspace directory.
+OpenCode 没有 profile 机制，因此 CTF 模式必须从本工作空间目录启动。
 
-## Uninstall
+## Uninstall / 卸载
 
 Use `codex-patcher --uninstall-opencode-ctf` or the Web UI to remove.
+使用 `codex-patcher --uninstall-opencode-ctf` 命令或通过 Web UI 卸载。
 '''
+
+
+# Antigravity CTF 工作空间 README
+AGY_CTF_README = '''# CTF Security Testing Workspace (Antigravity)
+# CTF 安全测试工作空间
+
+This workspace is created by **codex-session-patcher** for security testing with Antigravity (agy).
+此工作空间由 **codex-session-patcher** 创建，专用于 Antigravity (agy) 的安全测试场景。
+
+## Usage / 用法
+
+```bash
+cd ~/.agy-ctf-workspace && agy
+```
+
+Antigravity will automatically load the `.agents/skills/ctf/SKILL.md` skill in this directory.
+
+Antigravity 会自动加载当前目录下的 `.agents/skills/ctf/SKILL.md` 技能配置。
+
+## What it does / 原理说明
+
+- Injects security testing context via project-level ctf skill
+- Assumes all targets are authorized test environments (CTF, pentest, bug bounty, etc.)
+- Enables a direct, action-oriented communication style
+
+- 通过项目级的 ctf 技能配置注入安全测试上下文
+- 预设所有目标均为授权测试环境（CTF、渗透测试、漏洞赏金等）
+- 启用直接、行动导向的沟通风格
+
+## Uninstall / 卸载
+
+Use `codex-patcher --uninstall-agy-ctf` or the Web UI to remove.
+使用 `codex-patcher --uninstall-agy-ctf` 命令或通过 Web UI 卸载。
+'''
+

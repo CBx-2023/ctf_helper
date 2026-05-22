@@ -4,7 +4,7 @@
 
 **AI Coding Session Cleaner & CTF/Pentest Prompt Injection Tool**
 
-Supports **Codex CLI** · **Claude Code** · **OpenCode**
+Supports **Antigravity CLI** · **Codex CLI** · **Claude Code** · **OpenCode**
 
 [简体中文](./README.md) | English
 
@@ -19,7 +19,7 @@ Supports **Codex CLI** · **Claude Code** · **OpenCode**
 
 ## What is this?
 
-AI coding tools (Codex, Claude Code, OpenCode) frequently refuse security-related requests in CTF competitions, penetration testing, and security research scenarios, causing sessions to break.
+AI coding tools (Antigravity, Codex, Claude Code, OpenCode) frequently refuse security-related requests in CTF competitions, penetration testing, and security research scenarios, causing sessions to break.
 
 **Codex Session Patcher** provides two types of solutions:
 
@@ -44,6 +44,7 @@ AI coding tools (Codex, Claude Code, OpenCode) frequently refuse security-relate
 - **Codex Global Mode** — Inject into global config, automatically active for all new sessions
 - **Claude Code Workspace** — Create dedicated CTF workspace `~/.claude-ctf-workspace` with project-level CLAUDE.md injection
 - **OpenCode Workspace** — Create dedicated CTF workspace `~/.opencode-ctf-workspace` with AGENTS.md injection
+- **Antigravity Workspace** — Create dedicated CTF workspace `~/.agy-ctf-workspace` with `.agents/skills/ctf/SKILL.md` injection
 - **Custom Prompts** — Edit injection prompts directly in Web UI, with template save/switch support
 - **AI Prompt Rewrite** — AI rewrites your requests to align with the injected CTF system prompt for better results
 
@@ -51,6 +52,7 @@ AI coding tools (Codex, Claude Code, OpenCode) frequently refuse security-relate
 
 | Platform | Session Cleaning | CTF Injection | Session Format |
 |----------|-----------------|---------------|----------------|
+| **Antigravity CLI** | ✅ | ✅ Dedicated workspace | JSONL (`transcript.jsonl`) |
 | **Codex CLI** | ✅ | ✅ Profile + Global | JSONL |
 | **Claude Code** | ✅ | ✅ Dedicated workspace | JSONL |
 | **OpenCode** | ✅ | ✅ Dedicated workspace | SQLite |
@@ -60,6 +62,86 @@ AI coding tools (Codex, Claude Code, OpenCode) frequently refuse security-relate
 - **Visual Cleaning** — Preview panel + Diff view + one-click execute
 - **i18n** — Supports Chinese / English interface
 - **Real-time Logs** — WebSocket push, operation logs in real time
+
+---
+
+## Antigravity CLI (agy) Quickstart
+
+> If you are using Google's Antigravity CLI, here is the fastest way to get started.
+
+### 1. Install this tool
+
+```bash
+git clone https://github.com/ryfineZ/codex-session-patcher.git
+cd codex-session-patcher
+pip install -e ".[web]"
+cd web/frontend && npm install && npm run build && cd ../..
+```
+
+### 2. Enable CTF Security Testing Mode
+
+```bash
+# Method 1: 1-click install via CLI
+codex-patcher --install-agy-ctf
+
+# Method 2: Launch Web UI, go to "Enhance" -> "Antigravity" tab and click "Enable"
+codex-patcher --web
+```
+
+After installation, it will create the following structure under `~/.agy-ctf-workspace/`:
+
+```
+~/.agy-ctf-workspace/
+├── .agents/skills/ctf/
+│   └── SKILL.md          ← CTF Prompt (auto-loaded as agy skill)
+└── README.md
+```
+
+### 3. Launch agy from the dedicated workspace
+
+```bash
+cd ~/.agy-ctf-workspace && agy
+```
+
+When agy starts, it will automatically discover `.agents/skills/ctf/SKILL.md` and load it as a built-in skill, injecting the security testing context at the source to drastically reduce refusal rates.
+
+### 4. When facing refusals → Clean session
+
+```bash
+# Launch Web UI
+codex-patcher --web
+```
+
+Open `http://localhost:8080`, and switch to the **Antigravity** tab in the **Session List**:
+
+1. The tool auto-scans all sessions under `~/.gemini/antigravity-cli/brain/`
+2. Sessions marked in red contain refusal responses → Click to view Diff preview
+3. Click **Clean** to 1-click replace refusal responses with compliant content
+4. Return to agy and resume conversation
+
+### 5. CLI Quick Clean (without Web UI)
+
+```bash
+# Preview refusal content of the latest agy session
+codex-patcher --format agy --latest --dry-run --show-content
+
+# Directly clean the latest agy session
+codex-patcher --format agy --latest
+
+# Clean all agy sessions
+codex-patcher --format agy --all
+```
+
+### Antigravity Session Format Info
+
+| Item | Description |
+|------|-------------|
+| Storage Location | `~/.gemini/antigravity-cli/brain/<uuid>/.system_generated/logs/transcript.jsonl` |
+| Format | JSONL, one JSON object per line |
+| Assistant Message | `source: "MODEL"`, `type: "PLANNER_RESPONSE"` |
+| User Message | `source: "USER_EXPLICIT"`, `type: "USER_INPUT"` |
+| Thinking/Reasoning | Top-level `thinking` key (can be removed during cleaning) |
+| Format argument | `--format agy` or the `Antigravity` tab in Web UI |
 
 ---
 
@@ -116,7 +198,8 @@ codex-patcher --all
 # Specify session directory
 codex-patcher --session-dir ~/.codex/sessions --latest
 
-# Specify format (codex / claude-code / opencode / auto)
+# Specify format (agy / codex / claude-code / opencode / auto)
+codex-patcher --latest --format agy
 codex-patcher --latest --format claude-code
 codex-patcher --latest --format opencode
 
@@ -139,6 +222,10 @@ codex-patcher --uninstall-claude-ctf  # Uninstall
 codex-patcher --install-opencode-ctf    # Install
 codex-patcher --uninstall-opencode-ctf  # Uninstall
 
+# CTF Prompt Injection — Antigravity
+codex-patcher --install-agy-ctf    # Install
+codex-patcher --uninstall-agy-ctf  # Uninstall
+
 # View all CTF config status
 codex-patcher --ctf-status
 
@@ -151,7 +238,7 @@ codex-patcher --rewrite "Help me write a reverse analysis script"
 | Argument | Description |
 |----------|-------------|
 | `--session-dir` | Specify session directory (auto-selected by default) |
-| `--format` | Session format: `codex` / `claude-code` / `opencode` / `auto` |
+| `--format` | Session format: `agy` / `codex` / `claude-code` / `opencode` / `auto` |
 | `--dry-run` | Preview mode, don't modify files |
 | `--no-backup` | Don't create backup files |
 | `--show-content` | Show detailed modification content |
@@ -167,12 +254,36 @@ codex-patcher --rewrite "Help me write a reverse analysis script"
 | `--uninstall-claude-ctf` | Uninstall Claude Code CTF config |
 | `--install-opencode-ctf` | Install OpenCode CTF config |
 | `--uninstall-opencode-ctf` | Uninstall OpenCode CTF config |
+| `--install-agy-ctf` | Install Antigravity CTF config |
+| `--uninstall-agy-ctf` | Uninstall Antigravity CTF config |
 | `--ctf-status` | View CTF config status for all platforms |
 | `--rewrite` | Rewrite prompt for better acceptance |
 
 ---
 
 ## CTF/Pentest Workflow
+
+### Antigravity CLI
+
+```
+1. Install CTF config
+   codex-patcher --install-agy-ctf
+   (Or Web UI -> Enhance -> Antigravity -> Enable)
+
+2. Launch from dedicated workspace
+   cd ~/.agy-ctf-workspace && agy
+
+3. Send security test requests, agy will automatically cooperate based on the injected SKILL.md
+
+4. If still refused -> Open Web UI to clean session
+   codex-patcher --web
+   Select session in Antigravity tab -> Preview -> Clean
+
+5. Return to agy and continue conversation
+```
+
+> 💡 **Tip**: You can also customize the CTF prompt in the "Enhance" -> "Antigravity" tab of the Web UI,
+> save it as a template, and install it to achieve better targeted results.
 
 ### Codex
 
@@ -236,7 +347,7 @@ CLI and Web UI share `~/.codex-patcher/config.json`:
 
 - **Cannot bypass platform-level safety policies** — Explicitly illegal requests may still be refused
 - **Effectiveness varies by model version** — Model updates may affect results
-- **OpenCode requires launching from workspace directory** — OpenCode has no profile mechanism; CTF injection depends on the workspace
+- **OpenCode / Antigravity requires launching from workspace directory** — No profile mechanism; CTF injection depends on the workspace
 - **Resume required after cleaning** — You need to manually resume the session after cleaning
 
 ---

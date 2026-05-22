@@ -13,11 +13,13 @@ from .templates import (
     CTF_CONFIG_TEMPLATE, SECURITY_MODE_PROMPT,
     CLAUDE_CODE_SECURITY_MODE_PROMPT, CLAUDE_CODE_CTF_README,
     OPENCODE_SECURITY_MODE_PROMPT, OPENCODE_CTF_CONFIG, OPENCODE_CTF_README,
+    AGY_CTF_OPTIMIZED, AGY_CTF_README,
     BUILTIN_TEMPLATES,
 )
 from .status import (
     check_ctf_status, CTFStatus, GLOBAL_MARKER, CTF_MARKER,
     DEFAULT_CLAUDE_CTF_WORKSPACE, DEFAULT_OPENCODE_CTF_WORKSPACE,
+    DEFAULT_AGY_CTF_WORKSPACE,
 )
 
 
@@ -674,6 +676,101 @@ class OpenCodeCTFInstaller:
 
             if not details:
                 return True, "OpenCode CTF 配置未安装"
+
+            return True, "\n".join(details)
+
+        except Exception as e:
+            return False, f"卸载失败: {str(e)}"
+
+    def get_status(self) -> CTFStatus:
+        """获取当前配置状态"""
+        return check_ctf_status()
+
+
+class AgyCTFInstaller:
+    """Antigravity (agy) CTF 配置安装器"""
+
+    def __init__(self):
+        self.workspace_dir = DEFAULT_AGY_CTF_WORKSPACE
+        self.agy_dir = os.path.join(self.workspace_dir, ".agents", "skills", "ctf")
+        self.prompt_path = os.path.join(self.agy_dir, "SKILL.md")
+        self.readme_path = os.path.join(self.workspace_dir, "README.md")
+
+    def install(self, custom_prompt: str = None) -> tuple[bool, str]:
+        """
+        安装 Antigravity CTF 配置
+        """
+        try:
+            details = []
+
+            # 1. 创建工作空间目录和 skills 目录
+            os.makedirs(self.agy_dir, exist_ok=True)
+            details.append(f"✓ 已创建工作空间: {self.workspace_dir}")
+
+            # 2. 写入 SKILL.md
+            prompt_content = custom_prompt or AGY_CTF_OPTIMIZED
+            with open(self.prompt_path, 'w', encoding='utf-8') as f:
+                f.write(prompt_content)
+            details.append(f"✓ 已创建 SKILL.md: {self.prompt_path}")
+
+            # 3. 写入 README
+            with open(self.readme_path, 'w', encoding='utf-8') as f:
+                f.write(AGY_CTF_README)
+            details.append(f"✓ 已创建 README: {self.readme_path}")
+
+            details.append("")
+            details.append("使用方法: cd ~/.agy-ctf-workspace && agy")
+
+            return True, "\n".join(details)
+
+        except Exception as e:
+            return False, f"安装失败: {str(e)}"
+
+    def uninstall(self) -> tuple[bool, str]:
+        """
+        卸载 Antigravity CTF 配置
+        """
+        try:
+            details = []
+
+            # 1. 删除 SKILL.md（验证标记）
+            if os.path.exists(self.prompt_path):
+                try:
+                    with open(self.prompt_path, 'r', encoding='utf-8') as f:
+                        content = f.read(500)
+                    if CTF_MARKER in content:
+                        os.remove(self.prompt_path)
+                        details.append(f"✓ 已删除 SKILL.md: {self.prompt_path}")
+                    else:
+                        return False, "SKILL.md 不是由本工具创建的，跳过删除"
+                except Exception:
+                    os.remove(self.prompt_path)
+                    details.append(f"✓ 已删除 SKILL.md: {self.prompt_path}")
+
+            # 2. 删除 README（如果存在）
+            if os.path.exists(self.readme_path):
+                os.remove(self.readme_path)
+                details.append(f"✓ 已删除 README: {self.readme_path}")
+
+            # 3. 尝试清理空目录
+            try:
+                if os.path.isdir(self.agy_dir) and not os.listdir(self.agy_dir):
+                    os.rmdir(self.agy_dir)
+                    skills_dir = os.path.dirname(self.agy_dir)
+                    if os.path.isdir(skills_dir) and not os.listdir(skills_dir):
+                        os.rmdir(skills_dir)
+                    agents_dir = os.path.dirname(skills_dir)
+                    if os.path.isdir(agents_dir) and not os.listdir(agents_dir):
+                        os.rmdir(agents_dir)
+                    details.append(f"✓ 已删除空目录: {self.agy_dir}")
+                if os.path.isdir(self.workspace_dir) and not os.listdir(self.workspace_dir):
+                    os.rmdir(self.workspace_dir)
+                    details.append(f"✓ 已删除工作空间: {self.workspace_dir}")
+            except OSError:
+                pass
+
+            if not details:
+                return True, "Antigravity CTF 配置未安装"
 
             return True, "\n".join(details)
 

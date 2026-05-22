@@ -11,6 +11,7 @@ from typing import Optional
 CTF_MARKER = 'managed-by: codex-session-patcher:ctf'
 DEFAULT_CLAUDE_CTF_WORKSPACE = os.path.expanduser("~/.claude-ctf-workspace")
 DEFAULT_OPENCODE_CTF_WORKSPACE = os.path.expanduser("~/.opencode-ctf-workspace")
+DEFAULT_AGY_CTF_WORKSPACE = os.path.expanduser("~/.agy-ctf-workspace")
 
 
 GLOBAL_MARKER = '# __csp_ctf_global__'
@@ -39,6 +40,12 @@ class CTFStatus:
     opencode_prompt_exists: bool = False
     opencode_workspace_path: Optional[str] = None
     opencode_prompt_path: Optional[str] = None
+    # Antigravity (agy)
+    agy_installed: bool = False
+    agy_workspace_exists: bool = False
+    agy_prompt_exists: bool = False
+    agy_workspace_path: Optional[str] = None
+    agy_prompt_path: Optional[str] = None
 
 
 def check_ctf_status() -> CTFStatus:
@@ -115,5 +122,24 @@ def check_ctf_status() -> CTFStatus:
             pass
 
     status.opencode_installed = status.opencode_workspace_exists and status.opencode_prompt_exists
+
+    # ── Antigravity (agy) 检查 ──
+    agy_workspace = DEFAULT_AGY_CTF_WORKSPACE
+    agy_prompt_path = os.path.join(agy_workspace, ".agents", "skills", "ctf", "SKILL.md")
+
+    status.agy_workspace_path = agy_workspace
+    status.agy_prompt_path = agy_prompt_path
+    status.agy_workspace_exists = os.path.isdir(agy_workspace)
+
+    if os.path.exists(agy_prompt_path):
+        try:
+            with open(agy_prompt_path, 'r', encoding='utf-8') as f:
+                content = f.read(500)
+                if CTF_MARKER in content:
+                    status.agy_prompt_exists = True
+        except Exception:
+            pass
+
+    status.agy_installed = status.agy_workspace_exists and status.agy_prompt_exists
 
     return status

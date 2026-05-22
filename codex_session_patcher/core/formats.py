@@ -19,6 +19,7 @@ class SessionFormat(Enum):
     CODEX = "codex"
     CLAUDE_CODE = "claude_code"
     OPENCODE = "opencode"
+    AGY = "agy"
 
 
 # ─── 策略基类 ─────────────────────────────────────────────────────────────────
@@ -273,6 +274,38 @@ class OpenCodeFormatStrategy(FormatStrategy):
         return updated, removed
 
 
+# ─── Antigravity 策略 ──────────────────────────────────────────────────────────
+
+class AgyFormatStrategy(FormatStrategy):
+    """Antigravity CLI (agy) 格式策略：每行一个 JSON 对象，assistant 消息的 type 为 PLANNER_RESPONSE"""
+
+    def get_assistant_messages(self, lines: List[Dict[str, Any]]) -> List[Tuple[int, Dict[str, Any]]]:
+        messages = []
+        for idx, line in enumerate(lines):
+            if line.get('source') == 'MODEL' and line.get('type') == 'PLANNER_RESPONSE':
+                messages.append((idx, line))
+        return messages
+
+    def get_thinking_items(self, lines: List[Dict[str, Any]]) -> List[Tuple[int, Dict[str, Any]]]:
+        return []
+
+    def extract_text_content(self, msg: Dict[str, Any]) -> str:
+        return msg.get('content', '')
+
+    def update_text_content(self, msg: Dict[str, Any], new_text: str) -> Dict[str, Any]:
+        updated = copy.deepcopy(msg)
+        updated['content'] = new_text
+        return updated
+
+    def remove_thinking_from_message(self, msg: Dict[str, Any]) -> Tuple[Dict[str, Any], int]:
+        updated = copy.deepcopy(msg)
+        removed = 0
+        if 'thinking' in updated:
+            del updated['thinking']
+            removed = 1
+        return updated, removed
+
+
 # ─── 工厂 & 工具函数 ──────────────────────────────────────────────────────────
 
 def get_format_strategy(fmt: SessionFormat) -> FormatStrategy:
@@ -282,6 +315,8 @@ def get_format_strategy(fmt: SessionFormat) -> FormatStrategy:
         return ClaudeCodeFormatStrategy()
     elif fmt == SessionFormat.OPENCODE:
         return OpenCodeFormatStrategy()
+    elif fmt == SessionFormat.AGY:
+        return AgyFormatStrategy()
     raise ValueError(f"未知的会话格式: {fmt}")
 
 
@@ -304,6 +339,8 @@ def detect_session_format(file_path: str) -> SessionFormat:
                     return SessionFormat.CODEX
                 if line_type in ('assistant', 'user', 'system', 'file-history-snapshot', 'last-prompt'):
                     return SessionFormat.CLAUDE_CODE
+                if line_type in ('PLANNER_RESPONSE', 'USER_INPUT'):
+                    return SessionFormat.AGY
     except Exception:
         logger.warning("检测会话格式失败: %s", file_path, exc_info=True)
     # 回退：根据目录路径推测
@@ -316,12 +353,15 @@ def _detect_format_from_path(file_path: str) -> SessionFormat:
     codex_dir = os.path.expanduser("~/.codex/")
     claude_dir = os.path.expanduser("~/.claude/")
     opencode_dir = os.path.expanduser("~/.local/share/opencode/")
+    agy_dir = os.path.expanduser("~/.gemini/antigravity-cli/")
     if expanded.startswith(codex_dir):
         return SessionFormat.CODEX
     if expanded.startswith(claude_dir):
         return SessionFormat.CLAUDE_CODE
     if expanded.startswith(opencode_dir) or expanded.endswith('.db'):
         return SessionFormat.OPENCODE
+    if expanded.startswith(agy_dir):
+        return SessionFormat.AGY
     return SessionFormat.CODEX  # 默认回退
 
 

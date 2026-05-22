@@ -11,8 +11,16 @@
       </div>
     </div>
 
-    <!-- 格式 Tab（多格式时显示） -->
-    <div v-if="settingsStore.claudeCodeEnabled || settingsStore.opencodeEnabled" class="format-tabs">
+    <!-- 格式 Tab -->
+    <div class="format-tabs">
+      <button
+        class="format-tab"
+        :class="{ active: sessionStore.activeTab === 'agy' }"
+        @click="sessionStore.setActiveTab('agy')"
+      >
+        {{ $t('session.format_agy') }}
+        <span class="tab-count">{{ sessionStore.agySessions.length }}</span>
+      </button>
       <button
         class="format-tab"
         :class="{ active: sessionStore.activeTab === 'codex' }"

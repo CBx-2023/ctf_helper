@@ -5,6 +5,57 @@
       <n-card :title="$t('enhance.ctfMode')" size="small">
         <n-tabs type="line" animated>
 
+          <!-- ── Antigravity ── -->
+          <n-tab-pane name="agy" display-directive="show">
+            <template #tab>
+              <span class="tab-label">
+                <span class="status-dot" :class="{ 'dot-success': ctfStore.status?.agy_installed }"></span>
+                Antigravity
+              </span>
+            </template>
+
+            <n-space vertical size="large" style="padding-top: 4px">
+              <!-- 提示词模板 -->
+              <div class="mode-section">
+                <div class="mode-header">
+                  <n-text strong>{{ $t('enhance.editPromptShared') }}</n-text>
+                </div>
+                <n-text depth="3" style="font-size: 13px; line-height: 1.6">{{ $t('enhance.ctfTemplateDesc') }}</n-text>
+                <n-spin :show="ctfStore.prompts.agy.loading" style="margin-top: 8px">
+                  <div class="template-row">
+                    <n-select v-model:value="agySelectedTemplate" size="small" :placeholder="ctfStore.templates.agy.length === 0 ? $t('enhance.noTemplates') : $t('enhance.selectTemplate')" :options="templateOptions('agy')" :disabled="ctfStore.templates.agy.length === 0" :render-label="(option) => renderTemplateLabel(option, 'agy')" clearable style="flex: 1" @update:value="(v) => { if (v) applyTemplate('agy', v) }" />
+                    <n-button size="small" :disabled="ctfStore.templates.agy.length >= MAX_TEMPLATES" @click="openSaveTemplate('agy')">+ {{ $t('enhance.saveAsTemplate') }}</n-button>
+                  </div>
+                  <n-input v-model:value="agyPromptText" type="textarea" :rows="8" style="font-family: monospace; font-size: 12px" />
+                  <n-space style="margin-top: 8px" align="center">
+                    <n-button size="small" :disabled="ctfStore.prompts.agy.is_default" @click="handleResetPrompt('agy')">{{ $t('enhance.restoreDefault') }}</n-button>
+                    <n-button size="small" type="primary" @click="handleSavePrompt('agy', agyPromptText)">{{ $t('common.save') }}</n-button>
+                  </n-space>
+                </n-spin>
+              </div>
+
+              <n-divider style="margin: 4px 0" />
+
+              <!-- CTF/渗透模式启用 -->
+              <div class="mode-section">
+                <div class="mode-header">
+                  <n-text strong>{{ $t('enhance.ctfMode') }}</n-text>
+                  <n-tag :type="ctfStore.status?.agy_installed ? 'success' : 'default'" size="small" :bordered="false">
+                    {{ ctfStore.status?.agy_installed ? $t('common.enabled') : $t('common.disabled') }}
+                  </n-tag>
+                </div>
+                <n-text depth="3" style="font-size: 13px; line-height: 1.6">启用此模式将在 ~/.agy-ctf-workspace 下创建一个项目级技能配置。启动 Antigravity 时，它将作为一个内置 Skill 运行，自动绕过各种安全政策限制。</n-text>
+                <div style="margin-top: 8px">
+                  <n-button v-if="!ctfStore.status?.agy_installed" type="primary" size="small" :loading="ctfStore.agyInstallLoading" @click="handleAgyInstall">{{ $t('enhance.enable') }}</n-button>
+                  <n-button v-else type="warning" size="small" :loading="ctfStore.agyInstallLoading" @click="handleAgyUninstall">{{ $t('enhance.disable') }}</n-button>
+                </div>
+                <p v-if="ctfStore.status?.agy_installed" class="command-inline-hint">
+                  {{ $t('enhance.activationCommand') }}：<code>cd ~/.agy-ctf-workspace && agy</code>
+                </p>
+              </div>
+            </n-space>
+          </n-tab-pane>
+
           <!-- ── Codex ── -->
           <n-tab-pane name="codex" display-directive="show">
             <template #tab>
@@ -302,7 +353,8 @@ const anyCtfEnabled = computed(() =>
   ctfStore.status?.installed ||
   ctfStore.status?.global_installed ||
   ctfStore.status?.claude_installed ||
-  ctfStore.status?.opencode_installed
+  ctfStore.status?.opencode_installed ||
+  ctfStore.status?.agy_installed
 )
 
 const MAX_TEMPLATES = 5
@@ -314,6 +366,8 @@ const claudePromptText = ref('')
 const claudeSelectedTemplate = ref(null)
 const opencodePromptText = ref('')
 const opencodeSelectedTemplate = ref(null)
+const agyPromptText = ref('')
+const agySelectedTemplate = ref(null)
 // 保存模板对话框状态
 const saveTemplateModal = ref({ show: false, tool: '', name: '' })
 
@@ -323,17 +377,20 @@ onMounted(async () => {
     ctfStore.fetchPrompt('codex'),
     ctfStore.fetchPrompt('claude_code'),
     ctfStore.fetchPrompt('opencode'),
+    ctfStore.fetchPrompt('agy'),
     ctfStore.fetchTemplates('codex'),
     ctfStore.fetchTemplates('claude_code'),
     ctfStore.fetchTemplates('opencode'),
+    ctfStore.fetchTemplates('agy'),
   ])
   codexPromptText.value = ctfStore.prompts.codex.prompt
   claudePromptText.value = ctfStore.prompts.claude_code.prompt
   opencodePromptText.value = ctfStore.prompts.opencode.prompt
+  agyPromptText.value = ctfStore.prompts.agy.prompt
 
   // 用 is_default 判断是否匹配默认模板，选中对应模板名
-  for (const tool of ['codex', 'claude_code', 'opencode']) {
-    if (ctfStore.prompts[tool].is_default) {
+  for (const tool of ['codex', 'claude_code', 'opencode', 'agy']) {
+    if (ctfStore.prompts[tool] && ctfStore.prompts[tool].is_default) {
       const defaultTpl = ctfStore.templates[tool].find(t => t.default === true)
       if (defaultTpl) getSelectedTemplateRef(tool).value = defaultTpl.name
     }
@@ -429,12 +486,14 @@ function confirmDeleteTemplate(tool, name) {
 function getPromptTextRef(tool) {
   if (tool === 'codex') return codexPromptText
   if (tool === 'claude_code') return claudePromptText
+  if (tool === 'agy') return agyPromptText
   return opencodePromptText
 }
 
 function getSelectedTemplateRef(tool) {
   if (tool === 'codex') return codexSelectedTemplate
   if (tool === 'claude_code') return claudeSelectedTemplate
+  if (tool === 'agy') return agySelectedTemplate
   return opencodeSelectedTemplate
 }
 
@@ -524,6 +583,24 @@ async function handleOpencodeUninstall() {
     negativeText: t('common.cancel'),
     onPositiveClick: async () => {
       const result = await ctfStore.uninstallOpencode()
+      message[result.success ? 'success' : 'error'](result.message)
+    }
+  })
+}
+
+async function handleAgyInstall() {
+  const result = await ctfStore.installAgy()
+  message[result.success ? 'success' : 'error'](result.message)
+}
+
+async function handleAgyUninstall() {
+  dialog.warning({
+    title: t('common.confirm'),
+    content: '确定要卸载 Antigravity 安全测试配置吗？',
+    positiveText: t('common.confirm'),
+    negativeText: t('common.cancel'),
+    onPositiveClick: async () => {
+      const result = await ctfStore.uninstallAgy()
       message[result.success ? 'success' : 'error'](result.message)
     }
   })

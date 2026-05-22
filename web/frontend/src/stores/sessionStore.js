@@ -20,11 +20,13 @@ export const useSessionStore = defineStore('session', () => {
   const codexSessions = computed(() => sessions.value.filter(s => s.format === 'codex'))
   const claudeSessions = computed(() => sessions.value.filter(s => s.format === 'claude_code'))
   const opencodeSessions = computed(() => sessions.value.filter(s => s.format === 'opencode'))
+  const agySessions = computed(() => sessions.value.filter(s => s.format === 'agy'))
 
   // 当前 Tab 的会话
   const activeTabSessions = computed(() => {
     if (activeTab.value === 'codex') return codexSessions.value
     if (activeTab.value === 'opencode') return opencodeSessions.value
+    if (activeTab.value === 'agy') return agySessions.value
     return claudeSessions.value
   })
 
@@ -38,8 +40,10 @@ export const useSessionStore = defineStore('session', () => {
       // 仅首次加载时自动选 Tab，刷新时保留当前 Tab
       if (!_tabInitialized) {
         _tabInitialized = true
-        // Codex 优先，有数据就停在 Codex
-        if (codexSessions.value.length > 0) {
+        // agy 优先，有数据就停在 agy
+        if (agySessions.value.length > 0) {
+          activeTab.value = 'agy'
+        } else if (codexSessions.value.length > 0) {
           activeTab.value = 'codex'
         } else {
           const settingsStore = useSettingsStore()
@@ -225,6 +229,7 @@ export const useSessionStore = defineStore('session', () => {
     codexSessions,
     claudeSessions,
     opencodeSessions,
+    agySessions,
     activeTabSessions,
     fetchSessions,
     setActiveTab,

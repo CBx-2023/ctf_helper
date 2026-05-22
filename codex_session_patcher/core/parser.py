@@ -38,6 +38,7 @@ class SessionParser:
         SessionFormat.CODEX: "~/.codex/sessions/",
         SessionFormat.CLAUDE_CODE: "~/.claude/projects/",
         SessionFormat.OPENCODE: "~/.local/share/opencode/",
+        SessionFormat.AGY: "~/.gemini/antigravity-cli/brain/",
     }
 
     def __init__(self, session_dir: str = None, session_format: SessionFormat = None):
@@ -93,6 +94,15 @@ class SessionParser:
         if fmt == SessionFormat.CODEX:
             date, session_id = self._parse_codex_filename(filename, mtime_str)
             project_path = None
+        elif fmt == SessionFormat.AGY:
+            parts = full_path.split(os.sep)
+            session_id = "unknown"
+            if "brain" in parts:
+                idx = parts.index("brain")
+                if idx + 1 < len(parts):
+                    session_id = parts[idx + 1]
+            date = mtime_str[:10]
+            project_path = None
         else:
             date, session_id = self._parse_claude_filename(filename, mtime_str)
             project_path = self._extract_project_path(root)
@@ -113,10 +123,13 @@ class SessionParser:
         """自动检测文件格式"""
         codex_dir = os.path.expanduser("~/.codex/")
         claude_dir = os.path.expanduser("~/.claude/")
+        agy_dir = os.path.expanduser("~/.gemini/antigravity-cli/")
         if root.startswith(codex_dir):
             return SessionFormat.CODEX
         if root.startswith(claude_dir):
             return SessionFormat.CLAUDE_CODE
+        if root.startswith(agy_dir):
+            return SessionFormat.AGY
         # 回退到内容检测
         return detect_session_format(full_path)
 

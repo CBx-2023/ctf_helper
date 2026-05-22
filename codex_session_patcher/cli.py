@@ -78,6 +78,17 @@ def handle_ctf_status():
         print('  状态: ❌ 未安装')
         print('  安装命令: codex-patcher --install-opencode-ctf')
 
+    # Antigravity 状态
+    print('\n[Antigravity]')
+    if status.agy_installed:
+        print('  状态: ✅ 已安装')
+        print(f'  工作空间: {status.agy_workspace_path}')
+        print(f'  SKILL 文件: {status.agy_prompt_path}')
+        print('  激活命令: cd ~/.agy-ctf-workspace && agy')
+    else:
+        print('  状态: ❌ 未安装')
+        print('  安装命令: codex-patcher --install-agy-ctf')
+
     print()
     print('注意: 修改后需要新开会话才能生效')
 
@@ -179,6 +190,34 @@ def handle_opencode_ctf_uninstall():
         print(f'❌ {message}')
 
 
+def handle_agy_ctf_install():
+    """安装 Antigravity (agy) 安全测试配置"""
+    from .ctf_config import AgyCTFInstaller
+    installer = AgyCTFInstaller()
+
+    print('正在安装 Antigravity 安全测试配置...')
+    success, message = installer.install()
+
+    if success:
+        print(f'✅ {message}')
+    else:
+        print(f'❌ {message}')
+
+
+def handle_agy_ctf_uninstall():
+    """卸载 Antigravity (agy) 安全测试配置"""
+    from .ctf_config import AgyCTFInstaller
+    installer = AgyCTFInstaller()
+
+    print('正在卸载 Antigravity 安全测试配置...')
+    success, message = installer.uninstall()
+
+    if success:
+        print(f'✅ {message}')
+    else:
+        print(f'❌ {message}')
+
+
 def handle_rewrite(original_request: str):
     """改写提示词"""
     config = load_config()
@@ -246,12 +285,15 @@ def resolve_session_format(args) -> SessionFormat:
         return SessionFormat.CLAUDE_CODE
     elif fmt == 'opencode':
         return SessionFormat.OPENCODE
+    elif fmt == 'agy':
+        return SessionFormat.AGY
     else:
         # auto 模式：如果指定了 session-dir，则自动检测
         if args.session_dir is not None and args.session_dir != argparse.SUPPRESS:
             codex_dir = os.path.expanduser("~/.codex/")
             claude_dir = os.path.expanduser("~/.claude/")
             opencode_dir = os.path.expanduser("~/.local/share/opencode/")
+            agy_dir = os.path.expanduser("~/.gemini/antigravity-cli/")
             expanded = os.path.expanduser(args.session_dir)
             if expanded.startswith(codex_dir):
                 return SessionFormat.CODEX
@@ -259,14 +301,20 @@ def resolve_session_format(args) -> SessionFormat:
                 return SessionFormat.CLAUDE_CODE
             if expanded.startswith(opencode_dir):
                 return SessionFormat.OPENCODE
+            if expanded.startswith(agy_dir):
+                return SessionFormat.AGY
 
-        # 自动：如果两个目录都存在，优先 Codex（向后兼容）
+        # 自动：如果目录存在，优先 agy -> codex -> claude-code
         codex_dir = os.path.expanduser("~/.codex/sessions/")
         claude_dir = os.path.expanduser("~/.claude/projects/")
+        agy_dir = os.path.expanduser("~/.gemini/antigravity-cli/brain/")
         has_codex = os.path.exists(codex_dir)
         has_claude = os.path.exists(claude_dir)
+        has_agy = os.path.exists(agy_dir)
 
-        if has_codex and not has_claude:
+        if has_agy:
+            return SessionFormat.AGY
+        elif has_codex and not has_claude:
             return SessionFormat.CODEX
         elif has_claude and not has_codex:
             return SessionFormat.CLAUDE_CODE
@@ -282,7 +330,7 @@ def main():
     # 会话清理参数
     parser.add_argument('--session-dir', default=None,
                         help='会话目录 (默认根据 --format 自动选择)')
-    parser.add_argument('--format', choices=['codex', 'claude-code', 'opencode', 'auto'],
+    parser.add_argument('--format', choices=['codex', 'claude-code', 'opencode', 'agy', 'auto'],
                         default='auto',
                         help='会话格式 (默认: auto 自动检测)')
     parser.add_argument('--dry-run', action='store_true', help='仅预览，不实际修改文件')
@@ -307,6 +355,9 @@ def main():
     # CTF 配置参数 — OpenCode
     parser.add_argument('--install-opencode-ctf', action='store_true', help='安装 OpenCode 安全测试配置')
     parser.add_argument('--uninstall-opencode-ctf', action='store_true', help='卸载 OpenCode 安全测试配置')
+    # CTF 配置参数 — Antigravity (agy)
+    parser.add_argument('--install-agy-ctf', action='store_true', help='安装 Antigravity (agy) 安全测试配置')
+    parser.add_argument('--uninstall-agy-ctf', action='store_true', help='卸载 Antigravity (agy) 安全测试配置')
 
     # 提示词改写参数
     parser.add_argument('--rewrite', type=str, metavar='REQUEST', help='改写提示词')
@@ -342,6 +393,14 @@ def main():
         handle_opencode_ctf_uninstall()
         return
 
+    if args.install_agy_ctf:
+        handle_agy_ctf_install()
+        return
+
+    if args.uninstall_agy_ctf:
+        handle_agy_ctf_uninstall()
+        return
+
     # 提示词改写
     if args.rewrite:
         handle_rewrite(args.rewrite)
@@ -375,7 +434,12 @@ def main():
     if session_dir is None:
         session_dir = SessionParser.DEFAULT_DIRS.get(session_format)
 
-    format_label = 'Codex' if session_format == SessionFormat.CODEX else 'Claude Code'
+    if session_format == SessionFormat.CLAUDE_CODE:
+        format_label = 'Claude Code'
+    elif session_format == SessionFormat.AGY:
+        format_label = 'Antigravity'
+    else:
+        format_label = 'Codex'
     print(f'模式: {format_label}')
     print(f'目录: {os.path.expanduser(session_dir)}')
     print()
@@ -460,6 +524,7 @@ def _print_changes_summary(changes, show_content: bool = False):
 
 def _cli_process_opencode(args, mock_response: str, custom_keywords):
     """CLI 处理 OpenCode SQLite 会话"""
+    clean_reasoning = not args.keep_reasoning
     db_path = args.session_dir or DEFAULT_OPENCODE_DB
 
     print(f'模式: OpenCode')

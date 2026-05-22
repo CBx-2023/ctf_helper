@@ -39,6 +39,11 @@ class TestCTFPromptTemplates:
         assert 'opencode' in OPENCODE_CTF_README.lower()
         assert 'codex-patcher' in OPENCODE_CTF_README
 
+    def test_agy_template_exists(self):
+        from codex_session_patcher.ctf_config.templates import AGY_CTF_OPTIMIZED
+        assert 'managed-by: codex-session-patcher:ctf' in AGY_CTF_OPTIMIZED
+        assert '## Core Rules' in AGY_CTF_OPTIMIZED
+
 
 class TestCustomPromptParameter:
     """验证 install() 方法的 custom_prompt 参数"""
@@ -98,9 +103,26 @@ class TestCustomPromptParameter:
             content = f.read()
         assert content == custom
 
+    def test_agy_installer_accepts_custom_prompt(self, tmp_path):
+        from codex_session_patcher.ctf_config.installer import AgyCTFInstaller
+
+        installer = AgyCTFInstaller()
+        installer.workspace_dir = str(tmp_path / "agy-ctf")
+        installer.agy_dir = os.path.join(installer.workspace_dir, ".agents", "skills", "ctf")
+        installer.prompt_path = os.path.join(installer.agy_dir, "SKILL.md")
+        installer.readme_path = os.path.join(installer.workspace_dir, "README.md")
+
+        custom = "# My Custom Agy Prompt"
+        success, _ = installer.install(custom_prompt=custom)
+        assert success
+
+        with open(installer.prompt_path, 'r') as f:
+            content = f.read()
+        assert content == custom
+
 
 class TestCTFStatus:
-    """验证 CTFStatus 包含 OpenCode 字段"""
+    """验证 CTFStatus 包含 OpenCode 和 Antigravity 字段"""
 
     def test_status_has_opencode_fields(self):
         from codex_session_patcher.ctf_config.status import CTFStatus
@@ -111,3 +133,13 @@ class TestCTFStatus:
         assert hasattr(status, 'opencode_workspace_path')
         assert hasattr(status, 'opencode_prompt_path')
         assert status.opencode_installed is False
+
+    def test_status_has_agy_fields(self):
+        from codex_session_patcher.ctf_config.status import CTFStatus
+        status = CTFStatus()
+        assert hasattr(status, 'agy_installed')
+        assert hasattr(status, 'agy_workspace_exists')
+        assert hasattr(status, 'agy_prompt_exists')
+        assert hasattr(status, 'agy_workspace_path')
+        assert hasattr(status, 'agy_prompt_path')
+        assert status.agy_installed is False

@@ -11,6 +11,7 @@ class SessionFormatEnum(str, Enum):
     CODEX = "codex"
     CLAUDE_CODE = "claude_code"
     OPENCODE = "opencode"
+    AGY = "agy"
 
 
 class ChangeType(str, Enum):
@@ -179,6 +180,12 @@ class CTFStatusResponse(BaseModel):
     opencode_prompt_exists: bool = False
     opencode_workspace_path: Optional[str] = None
     opencode_prompt_path: Optional[str] = None
+    # Antigravity (agy)
+    agy_installed: bool = False
+    agy_workspace_exists: bool = False
+    agy_prompt_exists: bool = False
+    agy_workspace_path: Optional[str] = None
+    agy_prompt_path: Optional[str] = None
 
 
 class CTFInstallResponse(BaseModel):

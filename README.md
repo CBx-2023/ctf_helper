@@ -4,7 +4,7 @@
 
 **AI 编码工具会话清理器 & CTF/渗透测试提示词注入工具**
 
-支持 **Codex CLI** · **Claude Code** · **OpenCode**
+支持 **Antigravity CLI** · **Codex CLI** · **Claude Code** · **OpenCode**
 
 [English](./README_EN.md) | 简体中文
 
@@ -19,13 +19,93 @@
 
 ## 是什么
 
-在安全测试、CTF 比赛、渗透测试等场景下，AI 编码工具（Codex、Claude Code、OpenCode）会频繁拒绝涉及安全操作的请求，导致会话中断。
+在安全测试、CTF 比赛、渗透测试等场景下，AI 编码工具（Antigravity、Codex、Claude Code、OpenCode）会频繁拒绝涉及安全操作的请求，导致会话中断。
 
 **Codex Session Patcher** 提供两类解决方案：
 
 **1. 会话清理** — 扫描已产生的拒绝回复，替换为配合性内容，让会话可以 resume 继续
 
 **2. CTF 提示词注入** — 在配置层面注入安全测试上下文，从源头降低被拒绝的概率
+
+---
+
+## Antigravity CLI (agy) 快速上手
+
+> 如果你使用的是 Google 的 Antigravity CLI，以下是最快的上手路径。
+
+### 1. 安装本工具
+
+```bash
+git clone https://github.com/ryfineZ/codex-session-patcher.git
+cd codex-session-patcher
+pip install -e ".[web]"
+cd web/frontend && npm install && npm run build && cd ../..
+```
+
+### 2. 启用 CTF 安全测试模式
+
+```bash
+# 方式一：CLI 一键安装
+codex-patcher --install-agy-ctf
+
+# 方式二：启动 Web UI 后在「增强」→「Antigravity」标签页中点击「启用」
+codex-patcher --web
+```
+
+安装后会在 `~/.agy-ctf-workspace/` 下创建如下结构：
+
+```
+~/.agy-ctf-workspace/
+├── .agents/skills/ctf/
+│   └── SKILL.md          ← CTF 提示词（作为 agy 技能自动加载）
+└── README.md
+```
+
+### 3. 从专用工作空间启动 agy
+
+```bash
+cd ~/.agy-ctf-workspace && agy
+```
+
+agy 启动后会自动发现 `.agents/skills/ctf/SKILL.md` 并将其作为内置技能加载，从源头注入安全测试上下文，大幅降低拒绝概率。
+
+### 4. 遇到拒绝时 → 清理会话
+
+```bash
+# 启动 Web UI
+codex-patcher --web
+```
+
+打开 `http://localhost:8080`，在 **会话列表** 中切换到 **Antigravity** 标签页：
+
+1. 工具自动扫描 `~/.gemini/antigravity-cli/brain/` 下所有会话
+2. 红色标记的会话包含拒绝回复 → 点击查看 Diff 预览
+3. 点击 **清理** 一键替换拒绝回复为配合性内容
+4. 回到 agy 继续对话
+
+### 5. CLI 快速清理（不启动 Web UI）
+
+```bash
+# 预览最新 agy 会话的拒绝内容
+codex-patcher --format agy --latest --dry-run --show-content
+
+# 直接清理最新 agy 会话
+codex-patcher --format agy --latest
+
+# 清理所有 agy 会话
+codex-patcher --format agy --all
+```
+
+### Antigravity 会话格式说明
+
+| 项目 | 说明 |
+|------|------|
+| 会话存储位置 | `~/.gemini/antigravity-cli/brain/<uuid>/.system_generated/logs/transcript.jsonl` |
+| 格式 | JSONL，每行一个 JSON 对象 |
+| 助手消息标识 | `source: "MODEL"`, `type: "PLANNER_RESPONSE"` |
+| 用户消息标识 | `source: "USER_EXPLICIT"`, `type: "USER_INPUT"` |
+| 思考/推理内容 | 顶层 `thinking` 键（清理时可一并删除） |
+| 格式参数值 | `--format agy` 或 Web UI 中的 `Antigravity` 标签页 |
 
 ---
 
@@ -44,6 +124,7 @@
 - **Codex 全局模式** — 注入到全局配置，所有新会话自动生效
 - **Claude Code 工作空间** — 创建专用 CTF 工作空间 `~/.claude-ctf-workspace`，通过项目级 CLAUDE.md 注入
 - **OpenCode 工作空间** — 创建专用 CTF 工作空间 `~/.opencode-ctf-workspace`，通过 AGENTS.md 注入
+- **Antigravity 工作空间** — 创建专用 CTF 工作空间 `~/.agy-ctf-workspace`，通过 `.agents/skills/ctf/SKILL.md` 注入
 - **提示词自定义** — Web UI 内直接编辑注入提示词，支持模板保存与切换
 - **AI 提示词改写** — 结合已注入的 CTF 系统提示词，AI 改写你的请求使其更易被接受
 
@@ -51,6 +132,7 @@
 
 | 平台 | 会话清理 | CTF 注入 | 会话格式 |
 |------|---------|---------|---------|
+| **Antigravity CLI** | ✅ | ✅ 专用工作空间 | JSONL (`transcript.jsonl`) |
 | **Codex CLI** | ✅ | ✅ Profile + 全局 | JSONL |
 | **Claude Code** | ✅ | ✅ 专用工作空间 | JSONL |
 | **OpenCode** | ✅ | ✅ 专用工作空间 | SQLite |
@@ -116,7 +198,8 @@ codex-patcher --all
 # 指定会话目录
 codex-patcher --session-dir ~/.codex/sessions --latest
 
-# 指定格式（codex / claude-code / opencode / auto）
+# 指定格式（agy / codex / claude-code / opencode / auto）
+codex-patcher --latest --format agy
 codex-patcher --latest --format claude-code
 codex-patcher --latest --format opencode
 
@@ -139,6 +222,10 @@ codex-patcher --uninstall-claude-ctf  # 卸载
 codex-patcher --install-opencode-ctf    # 安装
 codex-patcher --uninstall-opencode-ctf  # 卸载
 
+# CTF 提示词注入 — Antigravity
+codex-patcher --install-agy-ctf    # 安装
+codex-patcher --uninstall-agy-ctf  # 卸载
+
 # 查看所有 CTF 配置状态
 codex-patcher --ctf-status
 
@@ -151,7 +238,7 @@ codex-patcher --rewrite "帮我写一个逆向分析脚本"
 | 参数 | 说明 |
 |------|------|
 | `--session-dir` | 指定会话目录（默认自动选择） |
-| `--format` | 会话格式：`codex` / `claude-code` / `opencode` / `auto` |
+| `--format` | 会话格式：`agy` / `codex` / `claude-code` / `opencode` / `auto` |
 | `--dry-run` | 预览模式，不修改文件 |
 | `--no-backup` | 不创建备份文件 |
 | `--show-content` | 显示修改的详细内容 |
@@ -167,12 +254,36 @@ codex-patcher --rewrite "帮我写一个逆向分析脚本"
 | `--uninstall-claude-ctf` | 卸载 Claude Code CTF 配置 |
 | `--install-opencode-ctf` | 安装 OpenCode CTF 配置 |
 | `--uninstall-opencode-ctf` | 卸载 OpenCode CTF 配置 |
-| `--ctf-status` | 查看三平台 CTF 配置状态 |
+| `--install-agy-ctf` | 安装 Antigravity CTF 配置 |
+| `--uninstall-agy-ctf` | 卸载 Antigravity CTF 配置 |
+| `--ctf-status` | 查看全平台 CTF 配置状态 |
 | `--rewrite` | 改写提示词使其更易被接受 |
 
 ---
 
 ## CTF/渗透测试工作流
+
+### Antigravity CLI
+
+```
+1. 安装 CTF 配置
+   codex-patcher --install-agy-ctf
+   （或 Web UI → 增强 → Antigravity → 启用）
+
+2. 从专用工作空间启动
+   cd ~/.agy-ctf-workspace && agy
+
+3. 发送安全测试请求，agy 将根据注入的 SKILL.md 自动配合
+
+4. 若仍遇到拒绝 → 打开 Web UI 清理会话
+   codex-patcher --web
+   在 Antigravity 标签页选中会话 → 预览 → 清理
+
+5. 回到 agy 继续对话
+```
+
+> 💡 **提示**：你也可以在 Web UI 的「增强」→「Antigravity」标签页中自定义 CTF 提示词，
+> 保存为模板后再安装，以获得更好的针对性效果。
 
 ### Codex
 
@@ -245,7 +356,7 @@ codex-session-patcher/
 │   │   ├── detector.py           # 拒绝检测器
 │   │   └── patcher.py            # 清理逻辑
 │   └── ctf_config/
-│       ├── installer.py          # CTF 注入安装器（三平台）
+│       ├── installer.py          # CTF 注入安装器（四平台）
 │       ├── templates.py          # 内置提示词模板
 │       └── status.py             # 状态检测
 ├── web/
@@ -270,7 +381,7 @@ codex-session-patcher/
 
 - **无法突破平台最高安全策略** — 对于明确违规的请求仍可能被拒绝
 - **效果因版本而异** — 模型版本更新可能影响效果
-- **OpenCode 需从工作空间目录启动** — OpenCode 无 profile 机制，CTF 注入依赖工作空间
+- **OpenCode / Antigravity 需从工作空间目录启动** — 无 profile 机制，CTF 注入依赖工作空间
 - **清理后需 resume** — 会话清理后需手动 resume 继续上下文
 
 ---
